@@ -1,0 +1,42 @@
+name: SignalID security isolation
+on:
+  push:
+    branches: [security-apk-isolation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [A, B, C, D, E]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK
+        run: |
+          sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Prepare isolated source set
+        run: python3 security-probe/prepare.py ${{ matrix.stage }}
+      - name: Build probe
+        working-directory: security-probe
+        run: gradle --no-daemon assembleDebug -PprobeStage=${{ matrix.stage }}
+      - name: Name and hash APK
+        run: |
+          mkdir -p probe-output
+          cp security-probe/app/build/outputs/apk/debug/app-debug.apk probe-output/SignalID-probe-${{ matrix.stage }}.apk
+          cd probe-output
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SignalID-probe-${{ matrix.stage }}
+          path: probe-output/
+          retention-days: 7

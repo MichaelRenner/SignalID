@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' version '8.10.1' }
+def stage = providers.gradleProperty('probeStage').getOrElse('A')
+android {
+ namespace 'com.tortillum.signalid'
+ compileSdk 36
+ defaultConfig {
+  applicationId 'com.tortillum.signalid.securityprobe'
+  minSdk 23
+  targetSdk 36
+  versionCode 1
+  versionName 'probe-' + stage
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+ if (stage != 'A') {
+  implementation 'androidx.appcompat:appcompat:1.7.1'
+  implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
+ }
+ if (stage in ['C','D','E']) implementation 'com.github.wendykierp:JTransforms:3.1'
+}
