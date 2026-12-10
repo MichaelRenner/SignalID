@@ -1,0 +1,30 @@
+name: Android baseline
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'SignalID - App'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: android-actions/setup-android@v3
+      - name: Install legacy Android SDK
+        run: |
+          sdkmanager 'platforms;android-29' 'build-tools;29.0.3'
+          rm -f local.properties
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: Build original Android app
+        run: bash gradlew --no-daemon assembleDebug testDebugUnitTest
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SignalID-baseline-debug
+          path: 'SignalID - App/app/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
