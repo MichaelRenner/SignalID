@@ -60,19 +60,13 @@ jobs:
       - name: Build and test Android app
         working-directory: SignalID - App
         run: |
-          if [[ "${{ matrix.probe }}" =~ ^[JLM]$ ]]; then
-            gradle --no-daemon assembleRelease
-          else
-            gradle --no-daemon assembleDebug
-          fi
+          gradle --no-daemon testReleaseUnitTest assembleRelease
       - name: Name and hash APK
         run: |
           mkdir -p output
-          if [[ "${{ matrix.probe }}" =~ ^[JLM]$ ]]; then
-            APK='SignalID - App/app/build/outputs/apk/release/app-release.apk'
-          else
-            APK='SignalID - App/app/build/outputs/apk/debug/app-debug.apk'
-          fi
+          APK='SignalID - App/app/build/outputs/apk/release/app-release.apk'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
           cp "$APK" "output/SignalID-release.apk"
           cd output
           sha256sum *.apk > SHA256SUMS.txt
