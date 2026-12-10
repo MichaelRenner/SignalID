@@ -12,10 +12,9 @@ jobs:
         working-directory: 'SignalID - App'
     steps:
       - uses: actions/checkout@v5
-      - uses: android-actions/setup-android@v3
-      - name: Install legacy Android SDK
+      - name: Install legacy Android SDK using runner SDK
         run: |
-          sdkmanager 'platforms;android-29' 'build-tools;29.0.3'
+          sdkmanager --install 'platforms;android-29' 'build-tools;29.0.3'
           rm -f local.properties
       - uses: actions/setup-java@v5
         with:
