@@ -1,14 +1,16 @@
 from pathlib import Path
 import sys, shutil
 p = sys.argv[1]
-assert p in "FGHIJ" and len(p)==1
+assert p in "FGHIJKLM" and len(p)==1
 app = Path("SignalID - App/app")
 src = app / "src/main/java"
 pkg = src / "com/tortillum/signalid"
 gradle = app / "build.gradle"
 g = gradle.read_text()
 g = g.replace("versionName '2.1.0'", "versionName '2.1.0-probe-"+p+"'")
-g = g.replace("applicationId 'com.tortillum.signalid'", "applicationId 'com.tortillum.signalid.probe"+p.lower()+"'")
+if p not in "KL":
+    package = "de.dd0ul.signalid" if p == "M" else "com.tortillum.signalid.probe"+p.lower()
+    g = g.replace("applicationId 'com.tortillum.signalid'", "applicationId '"+package+"'")
 manifest = app / "src/main/AndroidManifest.xml"
 m = manifest.read_text().replace('@string/app_name', 'SignalID Probe '+p)
 if p in "FGH":
@@ -50,8 +52,13 @@ info.setText("Probe """+p+"""");
     # Remove recognition model assets from early probes.
     assets = app / "src/main/assets"
     if assets.exists(): shutil.rmtree(assets)
-if p == "J":
+if p in "JLM":
     # Diagnostic release signed with the CI debug key, not a production key.
     g = g.replace(" compileOptions", " buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }\n compileOptions")
 gradle.write_text(g)
-manifest.write_text(m)
+import xml.etree.ElementTree as ET
+root = ET.fromstring(m)
+ns = "{http://schemas.android.com/apk/res/android}"
+launchers = [a for a in root.findall(".//activity") + root.findall(".//activity-alias") if any(c.get(ns+"name") == "android.intent.category.LAUNCHER" for c in a.findall("./intent-filter/category"))]
+assert len(launchers) == 1, "Expected exactly one launcher activity"
+manifest.write_text(m.replace("SignalID Probe "+p, "Probe "+p))
