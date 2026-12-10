@@ -41,6 +41,7 @@ jobs:
         run: bash gradlew --no-daemon assembleDebug testDebugUnitTest
       - uses: actions/upload-artifact@v7
         with:
+          retention-days: 7
           name: SignalID-baseline-debug
           path: 'SignalID - App/app/build/outputs/apk/debug/*.apk'
           if-no-files-found: error
