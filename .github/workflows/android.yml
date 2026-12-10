@@ -76,6 +76,10 @@ jobs:
           cp "$APK" "output/SignalID-release.apk"
           cd output
           sha256sum *.apk > SHA256SUMS.txt
+      - name: Generate offline audio fixtures
+        run: |
+          python3 tools/generate-test-wav.py
+          cp -r test-wav output/
       - uses: actions/upload-artifact@v7
         with:
           name: SignalID-release
