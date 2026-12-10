@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe: [F, G, H, I, J]
+        probe: [K, L, M]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -49,7 +49,7 @@ jobs:
       - name: Build and test Android app
         working-directory: SignalID - App
         run: |
-          if [ "${{ matrix.probe }}" = J ]; then
+          if [[ "${{ matrix.probe }}" =~ ^[JLM]$ ]]; then
             gradle --no-daemon assembleRelease
           else
             gradle --no-daemon assembleDebug
@@ -57,7 +57,7 @@ jobs:
       - name: Name and hash APK
         run: |
           mkdir -p output
-          if [ "${{ matrix.probe }}" = J ]; then
+          if [[ "${{ matrix.probe }}" =~ ^[JLM]$ ]]; then
             APK='SignalID - App/app/build/outputs/apk/release/app-release.apk'
           else
             APK='SignalID - App/app/build/outputs/apk/debug/app-debug.apk'
