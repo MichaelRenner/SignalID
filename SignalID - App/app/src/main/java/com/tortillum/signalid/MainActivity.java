@@ -25,7 +25,6 @@ import androidx.core.content.ContextCompat;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
@@ -82,8 +81,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     ImageButton mImageButtonSearchFromFile;
     TextView mTextViewResult;
     Button mButtonRangeFq;
-    Button mButtonTwitter;
-    Button mButtonGithub;
 
     boolean isHF = true;
     boolean animateActionButton = false;
@@ -106,15 +103,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mImageButtonSearchFromFile = findViewById(R.id.main_imageButtonSearchFromFile);
         mTextViewResult = findViewById(R.id.main_textViewResult);
         mButtonRangeFq = findViewById(R.id.main_buttonRangeFq);
-        mButtonTwitter = findViewById(R.id.main_buttonTwitter);
-        mButtonGithub = findViewById(R.id.main_buttonGithub);
 
         mImageButtonPlus.setOnClickListener(this);
         mImageButtonSearch.setOnClickListener(this);
         mImageButtonSearchFromFile.setOnClickListener(this);
         mButtonRangeFq.setOnClickListener(this);
-        mButtonTwitter.setOnClickListener(this);
-        mButtonGithub.setOnClickListener(this);
 
         checkPermissions();
 
@@ -248,14 +241,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     isHF = true;
                 }
 
-                break;
-            case R.id.main_buttonTwitter:
-                Intent browserIntentTwitter = new Intent(Intent.ACTION_VIEW, Uri.parse("https://twitter.com/tortillum"));
-                startActivity(browserIntentTwitter);
-                break;
-            case R.id.main_buttonGithub:
-                Intent browserIntentGithub = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Neosama/SignalID"));
-                startActivity(browserIntentGithub);
                 break;
         }
     }

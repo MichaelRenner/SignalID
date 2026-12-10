@@ -1,18 +1,23 @@
-name: Android baseline
+name: SignalID Android
 on:
   push:
     branches: [master]
-  pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  build:
+  probe:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: 'SignalID - App'
     steps:
       - uses: actions/checkout@v5
-      - name: Install legacy Android SDK using runner SDK
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK using runner SDK
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -31,17 +36,19 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "Using $SDKMANAGER"
           (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-29' 'build-tools;29.0.3'
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-36' 'build-tools;35.0.0'
           rm -f local.properties
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '11'
-      - name: Build original Android app
-        run: bash gradlew --no-daemon assembleDebug testDebugUnitTest
+      - name: Build and test Android app
+        working-directory: SignalID - App
+        run: gradle --no-daemon assembleDebug testDebugUnitTest
+      - name: Name and hash APK
+        run: |
+          mkdir -p output
+          cp 'SignalID - App/app/build/outputs/apk/debug/app-debug.apk' output/SignalID-2.1.0-debug.apk
+          cd output
+          sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
+          name: SignalID-2.1.0-debug
+          path: output/
           retention-days: 7
-          name: SignalID-baseline-debug
-          path: 'SignalID - App/app/build/outputs/apk/debug/*.apk'
-          if-no-files-found: error
