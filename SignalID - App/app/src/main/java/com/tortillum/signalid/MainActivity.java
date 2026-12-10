@@ -35,16 +35,14 @@ import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.github.angads25.filepicker.controller.DialogSelectionListener;
-import com.github.angads25.filepicker.model.DialogConfigs;
-import com.github.angads25.filepicker.model.DialogProperties;
-import com.github.angads25.filepicker.view.FilePickerDialog;
 import com.tortillum.salome.recognizer.Recognizer;
 import com.tortillum.salome.signal.INFO_SIGNAL;
 import com.tortillum.salome.wavsplitter.WavFileException;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -61,7 +59,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
      * Permissions that need to be explicitly requested from end user.
      */
     private static final String[] REQUIRED_SDK_PERMISSIONS = new String[]{
-            Manifest.permission.RECORD_AUDIO, Manifest.permission.WRITE_EXTERNAL_STORAGE};
+            Manifest.permission.RECORD_AUDIO};
 
     private String[] informations = new String[]{
             "Press the big button to start recognition with microphone.",
@@ -70,6 +68,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             "Press the \"+\" button to get a list of all recognized signals.",
             "Adjust the receiver. (frequency, bandwith)"};
 
+    private static final int PICK_WAV = 2;
     private boolean permissionsOk = false;
 
     RecordManager recordManager;
@@ -97,8 +96,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         getSupportActionBar().hide();
 
-        checkPermissions();
-
         File file = new File(this.getCacheDir(), "record_tmpSignalID.wav");
         pathFileTmp = file.getAbsolutePath();
 
@@ -122,8 +119,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         checkPermissions();
 
         if (!permissionsOk) {
-            mImageButtonSearch.setClickable(false);
-            mImageButtonSearchFromFile.setClickable(false);
+            mImageButtonSearch.setClickable(true);
+            mImageButtonSearchFromFile.setClickable(true);
             mTextViewInfo.setText("Permissions required to use this application, please check.");
         } else {
             mImageButtonSearch.setClickable(true);
@@ -179,6 +176,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 startActivity(myIntent);
                 break;
             case R.id.main_imageButtonSearch:
+                if (!permissionsOk) { checkPermissions(); break; }
                 if (!inRecord && !mTextViewInfo.getText().toString().contentEquals("Searching")) {
                     inRecord = true;
                     mTextViewInfo.setText("Recording");
@@ -234,34 +232,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             case R.id.main_imageButtonSearchFromFile:
                 if(!mTextViewInfo.getText().toString().contentEquals("Recording")) {
                     mTextViewResult.setText("");
-                    DialogProperties properties = new DialogProperties();
-                    properties.selection_mode = DialogConfigs.SINGLE_MODE;
-                    properties.selection_type = DialogConfigs.FILE_SELECT;
-                    properties.root = new File(DialogConfigs.DEFAULT_DIR);
-                    properties.error_dir = new File(DialogConfigs.DEFAULT_DIR);
-                    properties.offset = new File(DialogConfigs.DEFAULT_DIR);
-                    properties.extensions = null;
-
-                    FilePickerDialog dialog = new FilePickerDialog(MainActivity.this, properties);
-                    dialog.setTitle("Select a WAV File");
-
-                    dialog.setDialogSelectionListener(new DialogSelectionListener() {
-                        @Override
-                        public void onSelectedFilePaths(String[] files) {
-                            if (files[0].toLowerCase().contains(".wav")) {
-                                pathSelectFile = files[0];
-                                System.out.println("Run SALOME algorithm (FILE)");
-                                mTextViewInfo.setText("Searching");
-                                mImageButtonSearch.setClickable(false);
-                                mImageButtonSearchFromFile.setClickable(false);
-                                RecognizerThreadFile tRecognizer = new RecognizerThreadFile();
-                                tRecognizer.start();
-                            } else
-                                mTextViewResult.setText("Select a WAV file");
-                        }
-                    });
-
-                    dialog.show();
+                    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    picker.addCategory(Intent.CATEGORY_OPENABLE);
+                    picker.setType("audio/*");
+                    startActivityForResult(picker, PICK_WAV);
                 }
 
                 break;
@@ -284,6 +258,41 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 startActivity(browserIntentGithub);
                 break;
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_WAV || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        File selected = new File(getCacheDir(), "selected.wav");
+        mTextViewInfo.setText("Searching");
+        mImageButtonSearch.setClickable(false);
+        mImageButtonSearchFromFile.setClickable(false);
+        new Thread(() -> {
+            try (InputStream input = getContentResolver().openInputStream(data.getData());
+                 FileOutputStream output = new FileOutputStream(selected)) {
+                if (input == null) throw new IOException("Cannot open file");
+                byte[] buffer = new byte[8192];
+                long total = 0;
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > 64L * 1024 * 1024) throw new IOException("File too large");
+                    output.write(buffer, 0, count);
+                }
+            } catch (IOException | SecurityException e) {
+                selected.delete();
+                runOnUiThread(() -> {
+                    mTextViewInfo.setText("Select a WAV file");
+                    mImageButtonSearch.setClickable(true);
+                    mImageButtonSearchFromFile.setClickable(true);
+                });
+                return;
+            }
+            pathSelectFile = selected.getAbsolutePath();
+            new RecognizerThreadFile().run();
+            selected.delete();
+        }).start();
     }
 
     public class RecognizerThreadMic extends Thread {
@@ -376,7 +385,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                         Toast.makeText(this, "Required permission '" + permissions[index]
                                 + "' not granted, exiting", Toast.LENGTH_LONG).show();
                         permissionsOk = false;
-                        finish();
                         return;
                     }
                 }
