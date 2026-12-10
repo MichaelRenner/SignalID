@@ -109,16 +109,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mImageButtonSearchFromFile.setOnClickListener(this);
         mButtonRangeFq.setOnClickListener(this);
 
-        checkPermissions();
-
-        if (!permissionsOk) {
-            mImageButtonSearch.setClickable(true);
-            mImageButtonSearchFromFile.setClickable(true);
-            mTextViewInfo.setText("Permissions required to use this application, please check.");
-        } else {
-            mImageButtonSearch.setClickable(true);
-            mImageButtonSearchFromFile.setClickable(true);
-        }
+        permissionsOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        mTextViewInfo.setText("Record audio or open a WAV file");
 
         final Handler handlerButtonDance = new Handler();
         final Runnable rButtonDance = new Runnable() {
@@ -169,7 +161,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 startActivity(myIntent);
                 break;
             case R.id.main_imageButtonSearch:
-                if (!permissionsOk) { checkPermissions(); break; }
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { checkPermissions(); break; }
                 if (!inRecord && !mTextViewInfo.getText().toString().contentEquals("Searching")) {
                     inRecord = true;
                     mTextViewInfo.setText("Recording");
@@ -223,11 +215,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 }
                 break;
             case R.id.main_imageButtonSearchFromFile:
-                if(!mTextViewInfo.getText().toString().contentEquals("Recording")) {
+                if(!inRecord && !mTextViewInfo.getText().toString().contentEquals("Searching")) {
                     mTextViewResult.setText("");
                     Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     picker.addCategory(Intent.CATEGORY_OPENABLE);
                     picker.setType("audio/*");
+                    picker.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave", "application/octet-stream"});
                     startActivityForResult(picker, PICK_WAV);
                 }
 
@@ -328,8 +321,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                         mImageButtonSearchFromFile.setClickable(true);
                     }
                 });
-            } catch (IOException | WavFileException e) {
-                e.printStackTrace();
+            } catch (IOException | WavFileException | RuntimeException e) {
+                runOnUiThread(() -> {
+                    mTextViewInfo.setText("Unable to analyse WAV file");
+                    mImageButtonSearch.setClickable(true);
+                    mImageButtonSearchFromFile.setClickable(true);
+                });
             }
         }
     }
@@ -362,13 +359,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String permissions[],
                                            @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (grantResults.length == 0) return;
         switch (requestCode) {
             case REQUEST_CODE_ASK_PERMISSIONS:
                 for (int index = permissions.length - 1; index >= 0; --index) {
                     if (grantResults[index] != PackageManager.PERMISSION_GRANTED) {
                         // exit the app if one permission is not granted
-                        Toast.makeText(this, "Required permission '" + permissions[index]
-                                + "' not granted, exiting", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Microphone permission denied. WAV import remains available.", Toast.LENGTH_LONG).show();
                         permissionsOk = false;
                         return;
                     }
