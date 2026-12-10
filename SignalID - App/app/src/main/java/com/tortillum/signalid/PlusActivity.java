@@ -49,8 +49,7 @@ public class PlusActivity extends AppCompatActivity implements View.OnClickListe
     private String str_Credit = "SignalID v2\n" +
             "By Tortillum.\n" +
             "Now open source ! (GPLv3)\n" +
-            "\n" +
-            "Follow us on Twitter : @tortillum @Rafios06\n";
+            "\n";
     private String str_Signals = "The complete list of recognized signals :\n\n" +
             "RTTY (Commercial 85Hz, 170Hz, 450Hz, 850Hz, Amateur 170Hz)\n" +
             "STANAG 4285 (GEN, SYS3000 FEC, 8PSK, TFC, IDLE, SYS3000)\n" +
