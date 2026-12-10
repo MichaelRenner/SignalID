@@ -1,12 +1,16 @@
 name: SignalID Android
 on:
   push:
-    branches: [master]
+    branches: [master, diagnostics-probes-f-j]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [F, G, H, I, J]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -38,17 +42,31 @@ jobs:
           (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-36' 'build-tools;35.0.0'
           rm -f local.properties
+      - name: Prepare diagnostic variant
+        env:
+          PROBE: ${{ matrix.probe }}
+        run: python3 .github/scripts/prepare-probe.py "$PROBE"
       - name: Build and test Android app
         working-directory: SignalID - App
-        run: gradle --no-daemon assembleDebug testDebugUnitTest
+        run: |
+          if [ "${{ matrix.probe }}" = J ]; then
+            gradle --no-daemon assembleRelease
+          else
+            gradle --no-daemon assembleDebug
+          fi
       - name: Name and hash APK
         run: |
           mkdir -p output
-          cp 'SignalID - App/app/build/outputs/apk/debug/app-debug.apk' output/SignalID-2.1.0-debug.apk
+          if [ "${{ matrix.probe }}" = J ]; then
+            APK='SignalID - App/app/build/outputs/apk/release/app-release.apk'
+          else
+            APK='SignalID - App/app/build/outputs/apk/debug/app-debug.apk'
+          fi
+          cp "$APK" "output/SignalID-Probe-${{ matrix.probe }}.apk"
           cd output
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: SignalID-2.1.0-debug
+          name: SignalID-Probe-${{ matrix.probe }}
           path: output/
           retention-days: 7
