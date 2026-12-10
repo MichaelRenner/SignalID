@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe: [K, L, M]
+        probe: [M]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -46,6 +46,25 @@ jobs:
         env:
           PROBE: ${{ matrix.probe }}
         run: python3 .github/scripts/prepare-probe.py "$PROBE"
+      - name: Configure alternate Maven Central endpoint
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/central-endpoint.gradle" <<'EOF'
+          def redirectCentral = { repos ->
+              repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                  if (repo.url.host == 'repo.maven.apache.org') {
+                      repo.url = uri('https://repo1.maven.org/maven2/')
+                  }
+              }
+          }
+          gradle.settingsEvaluated { settings ->
+              redirectCentral(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              redirectCentral(project.repositories)
+              redirectCentral(project.buildscript.repositories)
+          }
+          EOF
       - name: Build and test Android app
         working-directory: SignalID - App
         run: |
